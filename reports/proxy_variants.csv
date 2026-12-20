@@ -1,0 +1,3 @@
+variant,roc_auc,recall,recall_gap_age_band,recall_gap_gender,recall_gap_marital_status
+all features,0.8214,0.8143,0.3903,0.0391,0.1645
+proxies removed,0.8047,0.8017,0.2269,0.0409,0.2554

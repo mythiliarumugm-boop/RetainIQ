@@ -1,0 +1,4 @@
+sensitive_target,auc_from_features,auc_from_features_without_proxies
+marital_status = Single,0.9318,0.5193
+age < 30,0.8737,0.8325
+gender = Female,0.5035,0.5093
