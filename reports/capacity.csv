@@ -1,0 +1,5 @@
+rule,threshold,flagged_pct,recall,precision,recall_gap_age_band,recall_gap_gender,recall_gap_marital_status
+F2 threshold,0.3800,43.6054,0.8143,0.3011,0.3903,0.0391,0.1645
+top 10%,0.7893,10.0000,0.4093,0.6599,0.2556,0.0798,0.2179
+top 20%,0.6451,20.0000,0.6076,0.4898,0.3665,0.0752,0.3052
+top 30%,0.5289,30.0000,0.7089,0.3810,0.3349,0.0423,0.2890

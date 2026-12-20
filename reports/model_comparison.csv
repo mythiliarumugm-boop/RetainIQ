@@ -1,0 +1,5 @@
+model,label,imbalance,threshold,cv_roc_auc,cv_pr_auc,cv_recall,cv_precision,cv_f2,cv_flagged_pct,holdout_roc_auc,holdout_pr_auc,holdout_recall,holdout_precision,holdout_f2,holdout_flagged_pct,holdout_roc_auc_ci_low,holdout_roc_auc_ci_high,selected
+logistic,Logistic regression,class weights,0.3800,0.8289,0.6137,0.8474,0.3151,0.6334,43.4524,0.7998,0.5765,0.7447,0.2941,0.5700,40.4762,0.7207,0.8708,True
+random_forest,Random forest,class weights,0.3000,0.8046,0.5483,0.7789,0.3524,0.6271,35.7143,0.7805,0.4349,0.7660,0.3529,0.6207,34.6939,0.6952,0.8561,False
+xgboost,XGBoost,scale_pos_weight,0.3000,0.8200,0.5982,0.7737,0.3542,0.6255,35.2891,0.7902,0.5081,0.7447,0.3302,0.5952,36.0544,0.7122,0.8604,False
+logistic_smote,Logistic regression + SMOTE,SMOTE,0.5300,0.8276,0.6001,0.7211,0.4190,0.6302,27.8061,,,,,,,,,False

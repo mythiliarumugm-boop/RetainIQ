@@ -1,0 +1,4 @@
+attribute,highest_group,lowest_group,recall_gap,gap_ci_low,gap_ci_high,flagged
+age_band,18-29,50+,0.3903,0.1729,0.6028,True
+gender,Female,Male,0.0391,-0.0664,0.1347,False
+marital_status,Divorced,Married,0.1645,0.0069,0.3054,True

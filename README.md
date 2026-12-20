@@ -3,7 +3,7 @@
 Employee attrition analytics on the IBM HR Analytics dataset (1,470 employees, 35 attributes):
 a PostgreSQL star schema, statistical driver testing, explainable risk models and an HR-facing app.
 
-> **Status:** Phases 1–2 of 6 complete (data foundation, statistical driver analysis).
+> **Status:** Phases 1–3 of 6 complete (data foundation, statistical driver analysis, risk model and fairness audit).
 
 ## Data
 
@@ -109,6 +109,120 @@ Full results: [`reports/driver_tests.csv`](reports/driver_tests.csv).
 Attrition by sensitive group (context only): age 18–29: 27.9%; single: 25.5%; male 17.0% vs. female 14.8%.
 See [`reports/sensitive_attributes.csv`](reports/sensitive_attributes.csv).
 
+## Phase 3: who is at risk, why, and is the model fair? (`python -m retainiq.train`)
+
+### Setup
+
+- **Inputs:** 24 job, pay, engagement and tenure features. Age, gender and marital status are **never** model inputs.
+- **Split:** stratified 80/20. The 294-employee holdout is scored once. Model choice and the decision threshold
+  come from 5-fold cross-validation on the 1,176 training employees only.
+- **Imbalance (16% leavers):** class weights. SMOTE was tested as an alternative inside the CV folds. It did not
+  beat class weights (CV ROC-AUC 0.828 vs 0.829), so the simpler method stays. Accuracy is never reported: predicting
+  "stays" for everyone would be 84% accurate and useless.
+- **Threshold:** maximises F2, which weighs recall twice as much as precision. A missed leaver costs a
+  replacement hire; a false alarm costs one conversation.
+
+### Model comparison
+
+![Holdout ROC curves](reports/figures/roc_holdout.png)
+
+| Model | CV ROC-AUC | CV PR-AUC | Holdout ROC-AUC (95% CI) | Holdout recall | Holdout precision |
+|---|---|---|---|---|---|
+| **Logistic regression** (selected) | **0.829** | **0.614** | **0.7998** (0.721–0.871) | 0.74 | 0.29 |
+| XGBoost | 0.820 | 0.598 | 0.7902 (0.712–0.860) | 0.74 | 0.33 |
+| Random forest | 0.805 | 0.548 | 0.7805 (0.695–0.856) | 0.77 | 0.35 |
+
+**Target (ROC-AUC ≥ 0.80 on the holdout): missed, by 0.0002.** Cross-validation (0.829) and out-of-fold scoring
+of all 1,470 employees (0.821) both clear 0.80, and the holdout CI is ±0.075 wide, so the shortfall is noise rather
+than a real gap. The holdout was not used to retune anything: tuning until it passes would turn the
+holdout into a second training set and make the number meaningless.
+
+The simplest model wins. With 1,176 rows and mostly monotonic effects (more overtime means more risk), the trees'
+extra flexibility mostly fits noise. Logistic regression is also the easiest model to explain to HR and to audit.
+
+### What HR can act on: the flagged list
+
+The F2 threshold flags **44% of employees** to reach 81% of leavers. That is too many conversations for most HR
+teams, so [`reports/capacity.csv`](reports/capacity.csv) gives the trade-off for a fixed capacity
+(out-of-fold scores, all employees):
+
+| Rule | Flagged | Leavers reached (recall) | Flagged who really leave (precision) |
+|---|---|---|---|
+| F2 threshold (0.38) | 44% | 81% | 30% |
+| Top 30% | 30% | 71% | 38% |
+| Top 20% | 20% | 61% | 49% |
+| Top 10% | 10% | 41% | 66% |
+
+The scores are a **ranking, not probabilities**: class weighting inflates them, so a score of 0.6 does not
+mean a 60% chance of leaving. Every employee is scored by a model that did not see them (out-of-fold),
+in [`reports/risk_scores.csv`](reports/risk_scores.csv).
+
+### Why: SHAP top 3 reasons
+
+![SHAP importance](reports/figures/shap_importance.png)
+
+Each employee gets the 3 features that push their score up the most, e.g. *"Works overtime: Yes · Environment
+satisfaction (1-4): 1 · Business travel: Travel_Frequently"*. Among flagged employees, overtime is a top-3
+reason for 47%, job role for 32% and total working years for 25%.
+
+SHAP explains the **model**, not the person: "overtime raises this score" is not "overtime will make this person
+leave". Some reasons are not levers at all (education field, previous employers), and 34% of flagged employees
+have a proxy feature among their top 3 (`reason_uses_proxy`). The dashboard should show reasons as starting
+points for a conversation, not as a diagnosis.
+
+### Fairness audit
+
+![Recall by group](reports/figures/fairness_recall.png)
+
+The criterion is **equal opportunity**: similar recall across groups, so that real leavers in each group get the same
+chance of a retention conversation. Selection rate is reported but not used as the criterion: under-30s leave at
+28% vs. 10–14% at 30+, so a correct model *should* flag them more. Gaps are flagged when they exceed 0.10 **and**
+their bootstrap 95% CI excludes zero (groups hold only 23–150 leavers).
+
+| Attribute | Recall by group | Largest gap (95% CI) | Flagged? |
+|---|---|---|---|
+| Age band | 18–29: 0.91 · 30–39: 0.81 · 40–49: 0.76 · **50+: 0.52** | **0.39** (0.17–0.60) | **Yes** |
+| Marital status | Divorced: 0.88 · Single: 0.87 · Married: 0.71 | 0.16 (0.01–0.31) | Yes, borderline |
+| Gender | Female: 0.84 · Male: 0.80 | 0.04 (−0.07–0.14) | No |
+
+**The model misses older leavers.** It reaches only half of the leavers aged 50+, because it learned that short
+tenure means risk, and older employees who leave usually have long tenure. Young *stayers* pay the opposite price:
+47% of 18–29 stayers are flagged vs. 28% at 50+.
+
+**Proxies: dropping a column does not drop the information.** How well the model's features predict each sensitive
+attribute (cross-validated ROC-AUC; 0.5 = no information), from [`reports/proxy_check.csv`](reports/proxy_check.csv):
+
+| Sensitive attribute | All features | Known proxies removed |
+|---|---|---|
+| Single | **0.93** | 0.52 |
+| Under 30 | **0.87** | 0.83 |
+| Female | 0.50 | 0.51 |
+
+Stock option level carries almost all marital-status information; removing it ends that leak. Age information is
+spread across every tenure feature, so removing total working years barely changes it.
+
+Retraining without the two proxies ([`reports/proxy_variants.csv`](reports/proxy_variants.csv)):
+
+| Variant | ROC-AUC | Age recall gap | Marital recall gap |
+|---|---|---|---|
+| All features | 0.821 | 0.39 | 0.16 |
+| Proxies removed | 0.805 | 0.23 | 0.26 |
+
+Removing the proxies narrows the age gap but widens the marital gap and costs 0.016 AUC. Neither version is
+fair on every attribute, so removing columns does not fix this.
+
+**Decision and recommendation.** The deployed model keeps all features, under three conditions:
+
+1. **The flag is never the only way into a retention program.** It prioritises outreach; it does not gate
+   eligibility. Otherwise the 50+ gap becomes fewer offers for older employees.
+2. **No group-specific thresholds.** Lowering the cut-off for 50+ would close the gap but means using age at decision
+   time, which is disparate treatment under age-discrimination law. Better: add features that capture why
+   long-tenured people leave (e.g. role stagnation, retirement eligibility) once that data exists.
+3. **The gap is shown on the dashboard** (Phase 4), next to the list, and re-audited whenever the model is retrained.
+
+These results come from a fictional dataset, but the failure mode (a model that equates "new" with "at risk"
+and misses long-tenured leavers) is common in real attrition models.
+
 ## Run it locally
 
 ```bash
@@ -117,7 +231,8 @@ pip install -r requirements.txt -e .
 cp .env.example .env                                 # set DATABASE_URL
 python -m retainiq.load                              # builds schema, loads data, creates views
 python -m retainiq.drivers                           # statistical driver tests -> reports/
-pytest                                               # data, SQL and statistics tests
+python -m retainiq.train                             # models, SHAP, fairness audit -> reports/, models/
+pytest                                               # data, SQL, statistics and model tests
 ```
 
 CI (GitHub Actions) runs the same load and tests against a PostgreSQL 17 service container.
