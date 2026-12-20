@@ -3,7 +3,7 @@
 Employee attrition analytics on the IBM HR Analytics dataset (1,470 employees, 35 attributes):
 a PostgreSQL star schema, statistical driver testing, explainable risk models and an HR-facing app.
 
-> **Status:** Phases 1–3 of 6 complete (data foundation, statistical driver analysis, risk model and fairness audit).
+> **Status:** Phases 1–4 of 6 complete (data foundation, statistical driver analysis, risk model and fairness audit, HR app and dashboard).
 
 ## Data
 
@@ -223,6 +223,51 @@ fair on every attribute, so removing columns does not fix this.
 These results come from a fictional dataset, but the failure mode (a model that equates "new" with "at risk"
 and misses long-tenured leavers) is common in real attrition models.
 
+## Phase 4: the product (`streamlit run app/streamlit_app.py`)
+
+The model's output goes back into the warehouse: `python -m retainiq.publish` loads the out-of-fold risk scores
+into `fact_risk_score` (`sql/04_risk.sql`) and builds two views on top of it:
+- `vw_employee_risk`: the HR list, with no sensitive attributes in it
+- `vw_risk_by_department`
+
+The Streamlit app reads those views. When no database is reachable it reads the CSVs instead, and a test checks
+that both give an identical frame.
+
+### Streamlit app: 3 pages, one question each
+
+| Page | Question | What it shows |
+|---|---|---|
+| **Risk Explorer** | Who should HR talk to first, and why? | The outreach list for a chosen capacity (top 10/20/30%), each person's top 3 SHAP reasons, recall and precision for that capacity, a fairness warning, and where the list is concentrated by role. CSV download. |
+| **What-If Simulator** | Which levers move one person's risk, and how far? | Change overtime, travel, satisfaction scores, work-life balance, income or years since promotion, and see the new risk percentile plus the effect of each change on its own. |
+| **Cost of Attrition** | What does attrition cost, and does outreach pay? | Replacement cost (adjustable % of salary) by department, the expected savings and net value of outreach, its break-even success rate, and a sensitivity curve. |
+
+Design decisions:
+- **Percentiles, not probabilities.** Class weighting inflates the scores, so "70% risk" would be false precision.
+  The app says "top 5% in the company" instead.
+- **The cost model uses real leavers.** "Leavers reached" counts the actual leavers that out-of-fold scores would have
+  flagged, valued at their own salaries. Salaries are never multiplied by uncalibrated scores.
+- **The unknown input gets the spotlight.** No data here can measure how many reached leavers a conversation retains.
+  So the page leads with the **break-even rate**, the bar a pilot must clear, rather than a savings figure.
+- **Stock option level is not a what-if lever.** It is a near-perfect proxy for marital status (Phase 3).
+- **The fairness warning is always on screen**, and it is recomputed for the chosen capacity.
+
+### What the app shows (defaults: top 20%, 50% replacement cost, $500 per conversation)
+
+- Replacement cost of the 237 leavers: **$6.81M**, about $28.7k per leaver. The dataset has no dates, so this treats
+  them as one year.
+- Talking to the top 20% (295 people) reaches **144 of 237 leavers** (61%). Half of the list really left (49%).
+- That outreach costs $147.5k and **pays for itself if 4.3% of reached leavers stay**. At an assumed 20%, it nets about
+  $537k. Since 4.3% is a low bar, a pilot is clearly worth running. The 20% is a guess; the bar is not.
+- **The age gap is worse under capacity limits.** The top-20% list reaches 35% of leavers aged 50+ vs. 71% of
+  under-30s (at the Phase 3 F2 threshold: 52% vs. 91%). The tighter the list, the more it is made of young, short-tenure staff.
+
+### Tableau executive dashboard
+
+A one-screen view for HR leadership: 5 KPI tiles (headcount, attrition rate, replacement cost, high-risk
+employees, early-tenure attrition), attrition by role and tenure, high risk by department, and the outreach list.
+Tableau Public cannot connect to PostgreSQL, so it reads CSV extracts exported from the warehouse views.
+See [`dashboards/tableau/README.md`](dashboards/tableau/README.md) for the extracts and build spec.
+
 ## Run it locally
 
 ```bash
@@ -232,7 +277,9 @@ cp .env.example .env                                 # set DATABASE_URL
 python -m retainiq.load                              # builds schema, loads data, creates views
 python -m retainiq.drivers                           # statistical driver tests -> reports/
 python -m retainiq.train                             # models, SHAP, fairness audit -> reports/, models/
-pytest                                               # data, SQL, statistics and model tests
+python -m retainiq.publish                           # scores -> warehouse, Tableau extracts -> dashboards/
+streamlit run app/streamlit_app.py                   # the HR app at http://localhost:8501
+pytest                                               # data, SQL, statistics, model and app tests
 ```
 
 CI (GitHub Actions) runs the same load and tests against a PostgreSQL 17 service container.

@@ -1,0 +1,4 @@
+department_name,headcount,leavers,attrition_rate_pct,share_of_all_leavers_pct,pp_vs_company
+Research & Development,961,133,13.8,56.1,-2.3
+Sales,446,92,20.6,38.8,4.5
+Human Resources,63,12,19.0,5.1,2.9
