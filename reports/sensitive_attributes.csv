@@ -1,0 +1,10 @@
+attribute,group,headcount,leavers,attrition_rate_pct
+age_band,18-29,326,91,27.9
+age_band,30-39,622,89,14.3
+age_band,40-49,349,34,9.7
+age_band,50+,173,23,13.3
+gender,Female,588,87,14.8
+gender,Male,882,150,17.0
+marital_status,Divorced,327,33,10.1
+marital_status,Married,673,84,12.5
+marital_status,Single,470,120,25.5
