@@ -3,7 +3,7 @@
 Employee attrition analytics on the IBM HR Analytics dataset (1,470 employees, 35 attributes):
 a PostgreSQL star schema, statistical driver testing, explainable risk models and an HR-facing app.
 
-> **Status:** Phase 1 of 6 (data foundation) complete.
+> **Status:** Phases 1–2 of 6 complete (data foundation, statistical driver analysis).
 
 ## Data
 
@@ -61,6 +61,54 @@ The load is ELT: the CSV is validated in Python, `COPY`'d into a staging table, 
   Raises across the board would therefore fix much less than the raw quartile chart suggests.
 - **Work-life balance:** a score of 1 (n = 80) is linked to 31.3% attrition, but the group is small.
 
+## Phase 2: which drivers are statistically real? (`python -m retainiq.drivers`)
+
+13 candidate drivers were tested against attrition, reading from the warehouse.
+
+**Method**
+- **Categorical and 1–4 survey scales:** chi-squared test of independence, with Cramér's V as the effect size. Survey scores are ordinal, so they are not averaged.
+- **Numeric measures:** Welch's t-test, with Cohen's d as the effect size and Mann-Whitney U as a check that doesn't assume normality (income and tenure are skewed).
+- **Multiple testing:** all 13 p-values are adjusted with **Holm-Bonferroni**. At 0.05 per test, 13 tests have a ~49% chance of at least one false positive; Holm keeps that at 5%.
+- **Sensitive attributes:** age, gender and marital status are excluded as drivers: HR cannot and must not act on them. They are summarised only as context for the fairness audit.
+
+![Driver strength](reports/figures/driver_strength.png)
+
+| Driver | Test | Adjusted p | Effect | HR lever |
+|---|---|---|---|---|
+| Works overtime | χ² | < 0.001 | V = 0.25 (small) | Workload / staffing |
+| Job role | χ² | < 0.001 | V = 0.24 (small) | Role-specific programs |
+| Stock option level | χ² | < 0.001 | V = 0.20 (small) | Equity grants |
+| Monthly income | Welch t | < 0.001 | d = −0.44 (small) | Compensation |
+| Years at company | Welch t | < 0.001 | d = −0.37 (small) | Onboarding / early tenure |
+| Business travel | χ² | < 0.001 | V = 0.13 (small) | Travel policy |
+| Environment satisfaction | χ² | < 0.001 | V = 0.12 (small) | Workplace improvements |
+| Job satisfaction | χ² | 0.003 | V = 0.11 (small) | Manager 1:1s |
+| Work-life balance | χ² | 0.005 | V = 0.11 (small) | Flexible work |
+| Distance from home | Welch t | 0.017 | d = 0.21 (small) | Remote / hybrid |
+| *Paid below role+level peer median* | χ² | *0.149* | *V = 0.05* | *not significant* |
+| *Years since last promotion* | Welch t | *0.397* | *d = −0.09* | *not significant* |
+| *Last salary increase (%)* | Welch t | *0.614* | *d = −0.04* | *not significant* |
+
+Full results: [`reports/driver_tests.csv`](reports/driver_tests.csv).
+
+**What this means**
+- **10 of 13 drivers are significant, and every effect is small.** No single factor explains attrition, which is
+  why Phase 3 combines them in a model instead of acting on one variable.
+- **Overtime is the most credible lever.** The effect holds within tenure groups (7.5% → 23.7% for staff with
+  more than 2 years, 20.6% → 51.0% for staff with 2 or fewer), so it is not just new hires working longer hours.
+- **Pay relative to peers is not a significant driver once corrected.** Its raw p-value is 0.0497, which would
+  "pass" at 0.05. After correcting for 13 tests it is 0.149, with a negligible effect. Income matters mainly
+  because junior roles pay less, so broad raises are unlikely to be an efficient retention tool.
+- **Stock options are a proxy for marital status.** All 470 single employees have stock level 0 (V = 0.58
+  between the two). Among married and divorced staff, level 0 still shows higher attrition (20% and 38% vs. ~9%
+  at level 1), so the effect is real, but a model using stock options also absorbs marital status. This is
+  checked in the Phase 3 fairness audit.
+- These are associations in observational (and fictional) data. They tell HR where to run a pilot, not what
+  will definitely work.
+
+Attrition by sensitive group (context only): age 18–29: 27.9%; single: 25.5%; male 17.0% vs. female 14.8%.
+See [`reports/sensitive_attributes.csv`](reports/sensitive_attributes.csv).
+
 ## Run it locally
 
 ```bash
@@ -68,7 +116,8 @@ python -m venv .venv && .venv/Scripts/activate      # Windows; use bin/activate 
 pip install -r requirements.txt -e .
 cp .env.example .env                                 # set DATABASE_URL
 python -m retainiq.load                              # builds schema, loads data, creates views
-pytest                                               # data + SQL tests
+python -m retainiq.drivers                           # statistical driver tests -> reports/
+pytest                                               # data, SQL and statistics tests
 ```
 
 CI (GitHub Actions) runs the same load and tests against a PostgreSQL 17 service container.
