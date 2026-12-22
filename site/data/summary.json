@@ -1,0 +1,191 @@
+{
+ "kpis": {
+  "headcount": 1470,
+  "leavers": 237,
+  "attrition_rate": 0.16122448979591836,
+  "leaver_annual_salary": 13614492.0,
+  "holdout_roc_auc": 0.7998,
+  "auc_target": 0.8
+ },
+ "recommendations": [
+  {
+   "key": "overtime",
+   "title": "Rebalance overtime",
+   "employees": 416,
+   "leavers": 127,
+   "attrition_rate": 0.3052884615,
+   "leaver_replacement_cost": 3573696.0,
+   "savings_low": 357369.6,
+   "savings_mid": 714739.2000000001,
+   "savings_high": 1072108.8,
+   "leavers_retained_mid": 25.4,
+   "program_cost": null,
+   "break_even_retained": null,
+   "action": "Cap sustained overtime and rebalance workload or staffing in the teams that rely on it most.",
+   "evidence": "Strongest driver (Cram\u00e9r's V 0.25, adjusted p < 0.001); 30.5% attrition vs 10.4% without overtime, and the gap holds for new and long-tenured staff alike. Top SHAP feature.",
+   "caveat": "Observational data: run it as a pilot in a few teams with comparison teams.",
+   "net_mid": null
+  },
+  {
+   "key": "outreach",
+   "title": "Stay interviews for the top 20% by risk",
+   "employees": 295,
+   "leavers": 144,
+   "attrition_rate": 0.4881355932,
+   "leaver_replacement_cost": 3421452.0,
+   "savings_low": 342145.2,
+   "savings_mid": 684290.4,
+   "savings_high": 1026435.6,
+   "leavers_retained_mid": 28.8,
+   "program_cost": 147500.0,
+   "break_even_retained": 0.043110352,
+   "action": "Each month, managers hold a stay interview with the 20% of employees the model ranks highest, using the top 3 reasons as conversation starters.",
+   "evidence": "Out-of-fold, this list reaches 61% of leavers and half of the people on it really left (precision 49%).",
+   "caveat": "The model under-reaches leavers aged 50+ (35% vs 71% for under-30s): the list must not be the only route into retention programs.",
+   "net_mid": 536790.4
+  },
+  {
+   "key": "early_tenure",
+   "title": "Strengthen the first two years",
+   "employees": 342,
+   "leavers": 102,
+   "attrition_rate": 0.298245614,
+   "leaver_replacement_cost": 2087748.0,
+   "savings_low": 208774.8,
+   "savings_mid": 417549.6,
+   "savings_high": 626324.4,
+   "leavers_retained_mid": 20.4,
+   "program_cost": null,
+   "break_even_retained": null,
+   "action": "Structured onboarding, a 90-day and 12-month check-in, and a buddy for every new hire.",
+   "evidence": "Employees with 0-2 years leave at 29.8% vs 12.0% after; years at company is a significant driver (Cohen's d -0.37, adjusted p < 0.001), and 0-1 year staff are 31.6% of all leavers.",
+   "caveat": "Early tenure overlaps with age; check the program reaches older new hires too.",
+   "net_mid": null
+  }
+ ],
+ "combined": {
+  "leavers": 194,
+  "leaver_replacement_cost": 5017260.0,
+  "savings_low": 501726.0,
+  "savings_mid": 1003452.0,
+  "savings_high": 1505178.0
+ },
+ "group_leaver_annual_salary": {
+  "overtime": 7147392.0,
+  "outreach": 6842904.0,
+  "early_tenure": 4175496.0
+ },
+ "capacity": [
+  {
+   "pct": 5,
+   "flagged": 75,
+   "leavers_reached": 62,
+   "reached_annual_salary": 3099156.0
+  },
+  {
+   "pct": 10,
+   "flagged": 148,
+   "leavers_reached": 98,
+   "reached_annual_salary": 4697604.0
+  },
+  {
+   "pct": 15,
+   "flagged": 221,
+   "leavers_reached": 125,
+   "reached_annual_salary": 6121596.0
+  },
+  {
+   "pct": 20,
+   "flagged": 295,
+   "leavers_reached": 144,
+   "reached_annual_salary": 6842904.0
+  },
+  {
+   "pct": 25,
+   "flagged": 368,
+   "leavers_reached": 158,
+   "reached_annual_salary": 7816200.0
+  },
+  {
+   "pct": 30,
+   "flagged": 442,
+   "leavers_reached": 168,
+   "reached_annual_salary": 8355024.0
+  },
+  {
+   "pct": 35,
+   "flagged": 515,
+   "leavers_reached": 179,
+   "reached_annual_salary": 8792760.0
+  },
+  {
+   "pct": 40,
+   "flagged": 589,
+   "leavers_reached": 188,
+   "reached_annual_salary": 9268608.0
+  },
+  {
+   "pct": 45,
+   "flagged": 661,
+   "leavers_reached": 195,
+   "reached_annual_salary": 9778032.0
+  },
+  {
+   "pct": 50,
+   "flagged": 736,
+   "leavers_reached": 199,
+   "reached_annual_salary": 9922596.0
+  }
+ ],
+ "capacity_audit": [
+  {
+   "rule": "F2 threshold",
+   "threshold": 0.38,
+   "flagged_pct": 43.6054,
+   "recall": 0.8143,
+   "precision": 0.3011,
+   "recall_gap_age_band": 0.3903,
+   "recall_gap_gender": 0.0391,
+   "recall_gap_marital_status": 0.1645
+  },
+  {
+   "rule": "top 10%",
+   "threshold": 0.7893,
+   "flagged_pct": 10.0,
+   "recall": 0.4093,
+   "precision": 0.6599,
+   "recall_gap_age_band": 0.2556,
+   "recall_gap_gender": 0.0798,
+   "recall_gap_marital_status": 0.2179
+  },
+  {
+   "rule": "top 20%",
+   "threshold": 0.6451,
+   "flagged_pct": 20.0,
+   "recall": 0.6076,
+   "precision": 0.4898,
+   "recall_gap_age_band": 0.3665,
+   "recall_gap_gender": 0.0752,
+   "recall_gap_marital_status": 0.3052
+  },
+  {
+   "rule": "top 30%",
+   "threshold": 0.5289,
+   "flagged_pct": 30.0,
+   "recall": 0.7089,
+   "precision": 0.381,
+   "recall_gap_age_band": 0.3349,
+   "recall_gap_gender": 0.0423,
+   "recall_gap_marital_status": 0.289
+  }
+ ],
+ "assumptions": {
+  "replacement_pct": 0.5,
+  "retained": {
+   "low": 0.1,
+   "mid": 0.2,
+   "high": 0.3
+  },
+  "cost_per_conversation": 500
+ }
+}
