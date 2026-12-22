@@ -6,9 +6,7 @@ Reads the warehouse when DATABASE_URL is set and reachable, otherwise the CSVs
 
 import streamlit as st
 
-from retainiq.analysis_data import frame_from_csv, frame_from_warehouse
-from retainiq.app_logic import employee_risk_from_csv, employee_risk_from_warehouse, fit_scoring_model
-from retainiq.config import database_url
+from retainiq.app_logic import fit_scoring_model, load_frames
 from retainiq.model import FEATURES
 
 BLUE = "#257de0"        # categorical slot 1
@@ -20,13 +18,7 @@ FOOTNOTE = ("IBM HR Analytics dataset (fictional), n = 1,470. Scores rank risk; 
 @st.cache_data(show_spinner=False)
 def load_data():
     """(employee risk list, full analysis frame, source label)."""
-    url = database_url()
-    if url:
-        try:
-            return employee_risk_from_warehouse(url), frame_from_warehouse(url), "PostgreSQL warehouse"
-        except Exception:  # noqa: BLE001 - any connection problem falls back to the CSVs
-            pass
-    return employee_risk_from_csv(), frame_from_csv(), "CSV files (no database connection)"
+    return load_frames()
 
 
 @st.cache_resource(show_spinner=False)

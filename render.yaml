@@ -1,0 +1,48 @@
+# Render Blueprint: New > Blueprint in the Render dashboard, pick this repo.
+# Free plan limits: web services sleep after ~15 idle minutes (first request then
+# takes ~1 minute), and the free PostgreSQL database expires after 30 days.
+databases:
+  - name: retainiq-db
+    plan: free
+    databaseName: retainiq
+    user: retainiq
+
+services:
+  - type: web
+    name: retainiq-api
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /health
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: retainiq-db
+          property: connectionString
+
+  - type: web
+    name: retainiq-app
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    dockerCommand: sh -c "python -m retainiq.bootstrap && streamlit run app/streamlit_app.py --server.port $PORT --server.address 0.0.0.0"
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: retainiq-db
+          property: connectionString
+
+  - type: web
+    name: retainiq-actions
+    runtime: docker
+    plan: free
+    dockerfilePath: ./services/retention-actions/Dockerfile
+    dockerContext: ./services/retention-actions
+    healthCheckPath: /actuator/health
+    envVars:
+      # Free services cannot receive private-network traffic, so the Java service
+      # calls the API's public URL. Change it if Render gives the API another name.
+      - key: RETAINIQ_API_URL
+        value: https://retainiq-api.onrender.com
