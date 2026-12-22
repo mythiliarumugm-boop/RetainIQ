@@ -50,10 +50,14 @@ def test_every_fact_row_joins_to_all_dimensions(query):
     assert n == 1470
 
 
-def test_exactly_eight_views(query):
-    rows = query("""SELECT COUNT(*) AS n FROM information_schema.views
+# Created by `retainiq.publish` (sql/04_risk.sql) once risk scores exist.
+RISK_VIEWS = {"vw_employee_risk", "vw_risk_by_department"}
+
+
+def test_exactly_eight_analytical_views(query):
+    rows = query("""SELECT table_name FROM information_schema.views
                     WHERE table_schema = 'retainiq'""")
-    assert rows[0]["n"] == 8
+    assert {r["table_name"] for r in rows} - RISK_VIEWS == set(VIEWS)
 
 
 def test_load_is_idempotent(db, query):

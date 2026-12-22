@@ -37,3 +37,4 @@ jobs:
       - run: python -m retainiq.load
       - run: pytest -v
       - run: python -m retainiq.train   # the full Phase 3 pipeline must still run end to end
+      - run: python -m retainiq.publish # risk scores -> warehouse -> Tableau extracts

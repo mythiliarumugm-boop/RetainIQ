@@ -221,3 +221,8 @@ __marimo__/
 # Streamlit
 .streamlit/secrets.toml
 models/
+
+# Tableau workbook and extracts are generated (machine-specific paths)
+dashboards/tableau/*.twb
+dashboards/tableau/*.twbr
+dashboards/tableau/extracts/

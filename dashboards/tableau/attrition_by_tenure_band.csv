@@ -1,0 +1,6 @@
+band_order,tenure_band,headcount,leavers,attrition_rate_pct,cumulative_share_of_leavers_pct
+1,0-1 yrs,215,75,34.9,31.6
+2,2-3 yrs,255,47,18.4,51.5
+3,4-5 yrs,306,40,13.1,68.4
+4,6-10 yrs,448,55,12.3,91.6
+5,11+ yrs,246,20,8.1,100.0
