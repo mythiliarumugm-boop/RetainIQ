@@ -3,7 +3,7 @@
 Employee attrition analytics on the IBM HR Analytics dataset (1,470 employees, 35 attributes):
 a PostgreSQL star schema, statistical driver testing, explainable risk models and an HR-facing app.
 
-> **Status:** Phases 1–4 of 6 complete (data foundation, statistical driver analysis, risk model and fairness audit, HR app). The Tableau dashboard is deferred.
+> **Status:** Phases 1–5 of 6 complete (data foundation, statistical driver analysis, risk model and fairness audit, HR app, API + Docker + Java service). The Tableau dashboard is deferred.
 
 ## Data
 
@@ -274,6 +274,83 @@ employees, early-tenure attrition), attrition by role and tenure, high risk by d
 Tableau Public cannot connect to PostgreSQL, so it reads CSV extracts exported from the warehouse views.
 See [`dashboards/tableau/README.md`](dashboards/tableau/README.md) for the extracts and build spec.
 
+## Phase 5: services, containers and deployment
+
+```
+                 ┌──────────────────────┐
+ HR user ──────► │ Streamlit app :8501  │──┐
+                 └──────────────────────┘  │      ┌────────────────────┐
+                 ┌──────────────────────┐  ├────► │ PostgreSQL 17      │
+ client ───────► │ FastAPI  :8000       │──┘      │ star schema, views,│
+                 │ /predict /employees  │         │ fact_risk_score    │
+                 └──────────▲───────────┘         └────────────────────┘
+                            │ POST /predict
+                 ┌──────────┴───────────┐
+ client ───────► │ Java actions  :8081  │  Spring Boot: risk + reasons -> HR action plan
+                 └──────────────────────┘
+```
+
+### Prediction API (FastAPI, `src/retainiq/api.py`)
+
+| Endpoint | Returns |
+|---|---|
+| `POST /predict` | Risk percentile, top-20% flag, top 3 SHAP reasons, proxy flag and warnings for one employee profile |
+| `GET /employees/{id}` | The published out-of-fold score and reasons for an existing employee |
+| `GET /model` | Model card: version, holdout AUC against the target, known limitations, intended use |
+| `GET /health` | Liveness and data source |
+
+- **Sensitive attributes are rejected, not ignored.** The schema forbids unknown fields, so a request with `age`,
+  `gender` or `marital_status` gets a 422 error. A client sending them has a bug worth surfacing.
+- **Extrapolation is flagged.** Values outside the training range are accepted but listed in `warnings`.
+- **SHAP per request is exact and cheap.** For a linear model, SHAP values are coefficient × (value − background
+  mean). The API computes that closed form (`src/retainiq/scoring.py`), and a test checks it equals `shap.LinearExplainer`.
+  The API never imports `shap`, which keeps its memory within a 512 MB free-tier instance.
+
+### Retention actions service (Java 21, Spring Boot, `services/retention-actions`)
+
+`POST /actions` takes the same profile, calls `/predict`, and returns a prioritised plan:
+- **Priority:** urgent (top 10%, respond within 7 days), high (top 20%, within 14 days), or monitor (no outreach).
+- **Actions:** one concrete action and owner per actionable reason. For example, overtime leads to a workload review
+  with the manager.
+
+Rules worth noting:
+- **Proxy reasons never trigger an individual action.** Stock options and total working years stand in for marital
+  status and age, so acting on them would treat people differently by a sensitive attribute.
+- Reasons HR cannot change for one person (education field, department) are listed as skipped rather than padded
+  with generic advice.
+- Pay reasons point to a peer benchmark first, because Phase 2 found peer pay gaps were not significant.
+- Every plan carries the fairness note.
+
+### Run the whole stack
+
+```bash
+docker compose up --build        # db, one-shot init (warehouse + scores), api, app, actions
+scripts/smoke_test.sh            # checks every service end to end
+```
+
+The one-shot `init` service (`python -m retainiq.bootstrap`) builds the warehouse and loads the audited scores from
+`reports/risk_scores.csv`. It is idempotent and guarded by a PostgreSQL advisory lock. It does not retrain at
+deploy time, so a deploy is fast and always serves the model that was audited.
+
+### Deployment (Render)
+
+`render.yaml` is a Render Blueprint: a free PostgreSQL database plus three Docker web services (API, app, actions).
+Free-plan limits:
+- Services sleep after about 15 idle minutes, so the first request after that takes about a minute.
+- The free database expires after 30 days.
+
+### Tests and CI
+
+| Suite | Tests | Covers |
+|---|---|---|
+| pytest | 137 | Data checks, SQL views, statistics, models, fairness, app logic, every Streamlit page, the API |
+| JUnit | 13 | Playbook rules (incl. proxy handling), HTTP client errors, controller status codes |
+
+GitHub Actions runs three jobs:
+1. pytest against a PostgreSQL service container.
+2. The Java tests.
+3. A Docker job that builds the full Compose stack and runs the smoke test.
+
 ## Run it locally
 
 ```bash
@@ -285,6 +362,7 @@ python -m retainiq.drivers                           # statistical driver tests 
 python -m retainiq.train                             # models, SHAP, fairness audit -> reports/, models/
 python -m retainiq.publish                           # scores -> warehouse, Tableau extracts -> dashboards/
 streamlit run app/streamlit_app.py                   # the HR app at http://localhost:8501
+uvicorn retainiq.api:app                             # the API, docs at http://localhost:8000/docs
 pytest                                               # data, SQL, statistics, model and app tests
 ```
 

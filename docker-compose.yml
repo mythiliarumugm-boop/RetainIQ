@@ -1,0 +1,70 @@
+# Full RetainIQ stack: PostgreSQL, prediction API, Streamlit app, Java actions service.
+#   docker compose up --build
+#   API docs  http://localhost:8000/docs
+#   App       http://localhost:8501
+#   Actions   http://localhost:8081/actions
+name: retainiq
+
+x-db-url: &db-url postgresql+psycopg://retainiq:${POSTGRES_PASSWORD:-retainiq_local}@db:5432/retainiq
+
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: retainiq
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-retainiq_local}   # local-only default; override in .env
+      POSTGRES_DB: retainiq
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U retainiq -d retainiq"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  # One-shot: build the warehouse and load the published risk scores.
+  init:
+    build: .
+    command: ["python", "-m", "retainiq.bootstrap"]
+    environment:
+      DATABASE_URL: *db-url
+    depends_on:
+      db:
+        condition: service_healthy
+
+  api:
+    build: .
+    command: ["uvicorn", "retainiq.api:app", "--host", "0.0.0.0", "--port", "8000"]
+    environment:
+      DATABASE_URL: *db-url
+    ports: ["8000:8000"]
+    depends_on:
+      init:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+  app:
+    build: .
+    command: ["streamlit", "run", "app/streamlit_app.py", "--server.port", "8501", "--server.address", "0.0.0.0"]
+    environment:
+      DATABASE_URL: *db-url
+    ports: ["8501:8501"]
+    depends_on:
+      init:
+        condition: service_completed_successfully
+
+  actions:
+    build: services/retention-actions
+    environment:
+      RETAINIQ_API_URL: http://api:8000
+    ports: ["8081:8081"]
+    depends_on:
+      api:
+        condition: service_healthy
+
+volumes:
+  pgdata:

@@ -16,9 +16,9 @@ import numpy as np
 import pandas as pd
 import psycopg
 
-from retainiq.analysis_data import frame_from_csv
+from retainiq.analysis_data import frame_from_csv, frame_from_warehouse
 from retainiq.fairness import sensitive_groups
-from retainiq.config import ROOT, psycopg_dsn
+from retainiq.config import ROOT, database_url, psycopg_dsn
 from retainiq.model import FEATURES, build, candidate
 from retainiq.stats import TARGET
 
@@ -67,6 +67,18 @@ def employee_risk_from_csv(scores_path=REPORTS / "risk_scores.csv") -> pd.DataFr
     df["risk_rank"] = df["risk_score"].rank(method="min", ascending=False).astype(int)
     df["risk_percentile"] = (100 * (df["risk_score"].rank(method="min") - 1) / (n - 1)).round(1)
     return _tidy(df)
+
+
+def load_frames(url: str | None = None) -> tuple[pd.DataFrame, pd.DataFrame, str]:
+    """(employee risk list, analysis frame, source label). The warehouse when it
+    is configured and reachable, otherwise the CSVs (identical frames)."""
+    url = url if url is not None else database_url()
+    if url:
+        try:
+            return employee_risk_from_warehouse(url), frame_from_warehouse(url), "PostgreSQL warehouse"
+        except Exception:  # noqa: BLE001 - any connection problem falls back to the CSVs
+            pass
+    return employee_risk_from_csv(), frame_from_csv(), "CSV files (no database connection)"
 
 
 def flag_top(df: pd.DataFrame, share: float) -> pd.Series:

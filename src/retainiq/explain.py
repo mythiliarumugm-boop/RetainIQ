@@ -11,7 +11,6 @@ conversation starters for a manager, not diagnoses.
 
 import numpy as np
 import pandas as pd
-import shap
 
 from retainiq.model import CATEGORICAL, PROXIES
 
@@ -56,6 +55,8 @@ def source_feature(encoded_name: str, features) -> str:
 def shap_by_feature(pipeline, X_background: pd.DataFrame, X_explain: pd.DataFrame) -> pd.DataFrame:
     """Per-employee SHAP values (log-odds) per original feature.
     Rows match X_explain; columns are the pipeline's input features."""
+    import shap  # heavy; imported only where needed (the API uses retainiq.scoring instead)
+
     prep, model = pipeline.named_steps["prep"], pipeline.named_steps["model"]
     bg = prep.transform(X_background)
     ex = prep.transform(X_explain)
