@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>RetainIQ: employee attrition analytics</title>
+  <meta name="description" content="Which employees are at risk of leaving, why, and which retention programs would pay for themselves. SQL, Python, Java and TypeScript on IBM's HR dataset.">
+  <link rel="stylesheet" href="styles.css">
+  <script type="module" src="dist/src/main.js"></script>
+</head>
+<body>
+  <header class="hero">
+    <div class="wrap">
+      <p class="eyebrow">People analytics project</p>
+      <h1>RetainIQ</h1>
+      <p class="lede">Which employees are at risk of leaving, why, and which retention programs would pay for themselves.</p>
+      <nav class="links" aria-label="Project links">
+        <a class="button primary" href="https://github.com/mythiliarumugm-boop/RetainIQ">Code on GitHub</a>
+        <a class="button" href="https://github.com/mythiliarumugm-boop/RetainIQ/blob/main/docs/executive_summary.md">Executive summary</a>
+        <a class="button" href="#calculator">Savings calculator</a>
+      </nav>
+      <p class="note">Built on IBM's <strong>fictional</strong> HR Analytics dataset (1,470 employees). The method transfers to real data; these numbers do not.</p>
+    </div>
+  </header>
+
+  <main>
+    <section class="wrap" aria-labelledby="kpi-title">
+      <h2 id="kpi-title" class="visually-hidden">Key figures</h2>
+      <div class="kpis" id="kpis" aria-live="polite">
+        <p class="loading">Loading figures…</p>
+      </div>
+    </section>
+
+    <section class="wrap" aria-labelledby="drivers-title">
+      <h2 id="drivers-title">What drives attrition</h2>
+      <p>13 candidate drivers were tested, with a Holm correction for multiple testing. <strong>10 are significant and every effect is small</strong>: no single fix solves attrition.</p>
+      <ul class="findings">
+        <li><strong>Overtime</strong> is the most credible lever: 30.5% attrition vs 10.4%, and the gap holds for new and long-tenured staff alike.</li>
+        <li><strong>The first two years</strong> are the danger zone: 29.8% leave, vs 12.0% after that.</li>
+        <li><strong>Pay is mostly a seniority effect.</strong> Compared with peers in the same role and level, the pay gap is not significant after correction, so broad raises would fix little.</li>
+      </ul>
+      <figure>
+        <img src="assets/driver_strength.png" alt="Bar chart: overtime, job role and stock option level have the strongest association with attrition; 10 of 13 drivers survive Holm correction." loading="lazy" width="1200" height="840">
+      </figure>
+    </section>
+
+    <section class="wrap" aria-labelledby="recs-title">
+      <h2 id="recs-title">Three recommendations</h2>
+      <p>Estimated annual savings = the group's leaver replacement cost (half a year's salary) × the share of those leavers a program keeps. <strong>The bars show 10–30% retained, and the dot marks 20%.</strong> That share is an assumption: only a pilot can measure it.</p>
+      <div class="recs" id="recs"></div>
+      <p class="combined" id="combined"></p>
+    </section>
+
+    <section class="wrap" id="calculator" aria-labelledby="calc-title">
+      <h2 id="calc-title">Does targeted outreach pay?</h2>
+      <p>Managers hold stay interviews with the employees the model ranks highest. "Leavers reached" counts the people who really left among those it would have flagged, scored by a model that never saw them.</p>
+      <form class="calc" id="calc-form" onsubmit="return false">
+        <label>Outreach capacity
+          <select id="in-capacity"></select>
+        </label>
+        <label>Replacement cost: <output id="out-replacement">50%</output> of salary
+          <input id="in-replacement" type="range" min="10" max="200" step="5" value="50">
+        </label>
+        <label>Leavers who stay because of it: <output id="out-retained">20%</output>
+          <input id="in-retained" type="range" min="0" max="50" step="1" value="20">
+        </label>
+        <label>Cost per conversation ($)
+          <input id="in-cost" type="number" min="0" max="5000" step="50" value="500">
+        </label>
+      </form>
+      <div class="calc-results" id="calc-results" aria-live="polite"></div>
+    </section>
+
+    <section class="wrap" aria-labelledby="fair-title">
+      <h2 id="fair-title">Is the model fair?</h2>
+      <p>Age, gender and marital status are never model inputs. That alone is not enough, because other features can stand in for them. So the audit checks outcomes:</p>
+      <ul class="findings">
+        <li><strong>Gender:</strong> no meaningful gap in how many leavers the model reaches.</li>
+        <li><strong>Age: a real gap.</strong> The model reaches 52% of leavers aged 50+ vs 91% of under-30s, and 35% vs 71% when HR can only talk to the top 20%. It learned that "new" means "at risk".</li>
+        <li><strong>Proxies:</strong> stock option level reveals marital status almost perfectly (AUC 0.93). Removing it narrows one gap but widens another, so the list is used to prioritise conversations, never to decide who gets them.</li>
+      </ul>
+      <figure>
+        <img src="assets/fairness_recall.png" alt="Dot plot of recall by group with 95% confidence intervals: 50+ age band at 0.52, well below 18-29 at 0.91; gender groups close." loading="lazy" width="1500" height="585">
+      </figure>
+    </section>
+
+    <section class="wrap" aria-labelledby="product-title">
+      <h2 id="product-title">The product</h2>
+      <div class="shots">
+        <figure>
+          <img src="assets/app_risk_explorer.png" alt="Risk Explorer page: outreach list for the top 20% with top 3 reasons per employee and an age-gap warning." loading="lazy" width="1440" height="900">
+          <figcaption><strong>Risk Explorer:</strong> who to talk to first, and why.</figcaption>
+        </figure>
+        <figure>
+          <img src="assets/app_what_if.png" alt="What-If Simulator: turning off overtime moves an employee from the 85th to the 52nd risk percentile, off the outreach list." loading="lazy" width="1440" height="900">
+          <figcaption><strong>What-If Simulator:</strong> turning off overtime takes this employee off the list.</figcaption>
+        </figure>
+        <figure>
+          <img src="assets/app_cost.png" alt="Cost of Attrition page: $6.81M replacement cost and the outreach break-even rate." loading="lazy" width="1440" height="900">
+          <figcaption><strong>Cost of Attrition:</strong> savings, program cost and break-even.</figcaption>
+        </figure>
+        <figure>
+          <img src="assets/api_docs.png" alt="FastAPI documentation listing the health, model, predict and employees endpoints." loading="lazy" width="1440" height="900">
+          <figcaption><strong>Prediction API:</strong> scores, SHAP reasons and a model card.</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section class="wrap" aria-labelledby="arch-title">
+      <h2 id="arch-title">How it is built</h2>
+      <ol class="arch" aria-label="Architecture, from data to people">
+        <li><span class="lang">SQL</span><strong>PostgreSQL warehouse</strong> Star schema, 10 analytical views, risk scores as a fact table.</li>
+        <li><span class="lang">Python</span><strong>Analysis and model</strong> Statistical tests, logistic regression vs random forest vs XGBoost, SHAP, a fairness audit.</li>
+        <li><span class="lang">Python</span><strong>API and app</strong> FastAPI <code>/predict</code> with per-person reasons; a 3-page Streamlit app for HR.</li>
+        <li><span class="lang">Java</span><strong>Retention actions</strong> A Spring Boot service turns risk and reasons into an HR action plan, and never acts on proxy features.</li>
+        <li><span class="lang">TypeScript</span><strong>This site</strong> The calculator runs the same cost model in the browser, unit-tested against the Python numbers.</li>
+        <li><span class="lang">Docker / CI</span><strong>Delivery</strong> Docker Compose for the full stack; GitHub Actions runs 150+ tests plus a smoke test of every service.</li>
+      </ol>
+    </section>
+  </main>
+
+  <footer class="wrap">
+    <p>Data: IBM HR Analytics Employee Attrition dataset (fictional). Scores rank risk; they are not probabilities. Findings are associations, not causes.</p>
+  </footer>
+</body>
+</html>

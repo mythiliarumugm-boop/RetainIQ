@@ -1,9 +1,69 @@
 # RetainIQ
 
-Employee attrition analytics on the IBM HR Analytics dataset (1,470 employees, 35 attributes):
-a PostgreSQL star schema, statistical driver testing, explainable risk models and an HR-facing app.
+[![CI](https://github.com/mythiliarumugm-boop/RetainIQ/actions/workflows/ci.yml/badge.svg)](https://github.com/mythiliarumugm-boop/RetainIQ/actions/workflows/ci.yml)
+[![Site](https://github.com/mythiliarumugm-boop/RetainIQ/actions/workflows/pages.yml/badge.svg)](https://github.com/mythiliarumugm-boop/RetainIQ/actions/workflows/pages.yml)
 
-> **Status:** Phases 1–5 of 6 complete (data foundation, statistical driver analysis, risk model and fairness audit, HR app, API + Docker + Java service). The Tableau dashboard is deferred.
+**Which employees are at risk of leaving, why, and which retention programs would pay for themselves.**
+
+RetainIQ is an end-to-end people-analytics project on IBM's HR Analytics dataset (1,470 employees). It covers:
+- a PostgreSQL warehouse
+- statistical driver tests
+- an explainable risk model with a fairness audit
+- an HR app, a prediction API, a Java service that turns risk into actions, and a project site
+
+**[Project site](https://mythiliarumugm-boop.github.io/RetainIQ/)** ·
+**[Executive summary](docs/executive_summary.md)** ·
+**[API docs (local)](http://localhost:8000/docs)**
+
+## Results at a glance
+
+| Question | Answer |
+|---|---|
+| How big is the problem? | 237 of 1,470 left (16.1%), about **$6.8M a year** to replace at half a salary each |
+| What drives it? | 10 of 13 drivers are significant after Holm correction, and all effects are small. **Overtime** (30.5% vs 10.4%) and **the first two years** (29.8% vs 12.0%) stand out. Pay relative to peers does **not** |
+| Can we predict it? | Logistic regression beats random forest and XGBoost. **Holdout ROC-AUC 0.7998: misses the 0.80 target by 0.0002** (95% CI 0.72–0.87) |
+| Is the model fair? | No gap by gender. **A real age gap:** the model reaches 52% of leavers aged 50+ vs 91% of under-30s. Proxies are audited, not just dropped |
+| What should HR do? | Rebalance overtime (~$715k a year), monthly stay interviews with the top 20% by risk (~$537k net, break-even 4.3%), and strengthen the first two years (~$418k). These overlap, so together they're worth about **$1.0M a year**. See the [executive summary](docs/executive_summary.md) |
+
+The dataset is **fictional** (created by IBM for teaching): the method transfers to real data, the numbers do not.
+
+## Screenshots
+
+| Risk Explorer | What-If Simulator |
+|---|---|
+| ![Risk Explorer](docs/images/app_risk_explorer.png) | ![What-If Simulator](docs/images/app_what_if.png) |
+| **Cost of Attrition** | **Prediction API** |
+| ![Cost of Attrition](docs/images/app_cost.png) | ![API docs](docs/images/api_docs.png) |
+
+## Architecture
+
+```mermaid
+flowchart LR
+    CSV[(IBM HR CSV)] -->|validate, COPY| PG[(PostgreSQL<br/>star schema + views)]
+    PG --> ANALYSIS[Python: driver tests,<br/>models, SHAP, fairness]
+    ANALYSIS -->|risk scores| PG
+    PG --> APP[Streamlit app<br/>3 pages for HR]
+    PG --> API[FastAPI<br/>/predict /employees /model]
+    API --> JAVA[Java Spring Boot<br/>retention actions]
+    ANALYSIS -->|summary.json| SITE[TypeScript site<br/>GitHub Pages]
+```
+
+| Language | Its job here |
+|---|---|
+| **SQL** | Star schema, ELT transform, 10 analytical views (window functions, CTEs, `FILTER`, `PERCENT_RANK`) |
+| **Python** | Validation, statistics (scipy), models (scikit-learn, XGBoost, imbalanced-learn), SHAP, fairness audit, FastAPI, Streamlit |
+| **Java** | Spring Boot service that turns risk and reasons into a prioritised HR action plan |
+| **TypeScript / HTML / CSS** | Project site with a savings calculator, unit-tested against the Python numbers |
+| **Docker / YAML / Bash** | Compose stack, GitHub Actions (pytest, JUnit, Docker smoke test, site), Render blueprint, smoke test |
+
+## Quick start
+
+```bash
+docker compose up --build      # PostgreSQL, API :8000, app :8501, actions service :8081
+scripts/smoke_test.sh          # checks every service end to end
+```
+
+Without Docker, see [Run it locally](#run-it-locally).
 
 ## Data
 
@@ -18,7 +78,7 @@ Data quirks found during profiling, and how they are handled:
 | `EmployeeCount`, `Over18`, `StandardHours` are constant | Dropped by the loader, which first checks they are still constant |
 | `DailyRate` / `HourlyRate` / `MonthlyRate` have \|r\| < 0.04 with `MonthlyIncome` | Not a pay measure; salary analysis uses `MonthlyIncome` only |
 | `PerformanceRating` is only ever 3 or 4 | Cannot support "we lose low/high performers" claims |
-| `Age` and `TotalWorkingYears` correlate at r = 0.68 | Dropping `age` from a model does not remove age information (see fairness audit, Phase 3) |
+| `Age` and `TotalWorkingYears` correlate at r = 0.68 | Dropping `age` from a model does not remove age information (see the fairness audit) |
 | Job role "Manager" exists in all 3 departments | `dim_job_role` is not nested under department |
 
 ## Star schema
@@ -51,7 +111,7 @@ The load is ELT: the CSV is validated in Python, `COPY`'d into a staging table, 
 | `vw_attrition_by_pay_vs_peers` | Are people underpaid *for their role and level* more likely to leave? | `PERCENT_RANK()` over a named `WINDOW` |
 | `vw_executive_kpis` | One-row KPI feed for the dashboard | `FILTER` aggregates |
 
-### Phase 1 findings (descriptive; significance is tested in Phase 2)
+### Descriptive findings (significance is tested in the next section)
 
 - **Overtime:** 30.5% attrition vs. 10.4% without (1.89x the company rate).
 - **Early tenure:** 34.9% of employees with 0–1 years leave; this group is **31.6% of all leavers**.
@@ -61,7 +121,7 @@ The load is ELT: the CSV is validated in Python, `COPY`'d into a staging table, 
   Raises across the board would therefore fix much less than the raw quartile chart suggests.
 - **Work-life balance:** a score of 1 (n = 80) is linked to 31.3% attrition, but the group is small.
 
-## Phase 2: which drivers are statistically real? (`python -m retainiq.drivers`)
+## Which drivers are statistically real? (`python -m retainiq.drivers`)
 
 13 candidate drivers were tested against attrition, reading from the warehouse.
 
@@ -93,7 +153,7 @@ Full results: [`reports/driver_tests.csv`](reports/driver_tests.csv).
 
 **What this means**
 - **10 of 13 drivers are significant, and every effect is small.** No single factor explains attrition, which is
-  why Phase 3 combines them in a model instead of acting on one variable.
+  why the risk model combines them instead of acting on one variable.
 - **Overtime is the most credible lever.** The effect holds within tenure groups (7.5% → 23.7% for staff with
   more than 2 years, 20.6% → 51.0% for staff with 2 or fewer), so it is not just new hires working longer hours.
 - **Pay relative to peers is not a significant driver once corrected.** Its raw p-value is 0.0497, which would
@@ -102,14 +162,14 @@ Full results: [`reports/driver_tests.csv`](reports/driver_tests.csv).
 - **Stock options are a proxy for marital status.** All 470 single employees have stock level 0 (V = 0.58
   between the two). Among married and divorced staff, level 0 still shows higher attrition (20% and 38% vs. ~9%
   at level 1), so the effect is real, but a model using stock options also absorbs marital status. This is
-  checked in the Phase 3 fairness audit.
+  checked in the fairness audit.
 - These are associations in observational (and fictional) data. They tell HR where to run a pilot, not what
   will definitely work.
 
 Attrition by sensitive group (context only): age 18–29: 27.9%; single: 25.5%; male 17.0% vs. female 14.8%.
 See [`reports/sensitive_attributes.csv`](reports/sensitive_attributes.csv).
 
-## Phase 3: who is at risk, why, and is the model fair? (`python -m retainiq.train`)
+## Who is at risk, why, and is the model fair? (`python -m retainiq.train`)
 
 ### Setup
 
@@ -218,12 +278,12 @@ fair on every attribute, so removing columns does not fix this.
 2. **No group-specific thresholds.** Lowering the cut-off for 50+ would close the gap but means using age at decision
    time, which is disparate treatment under age-discrimination law. Better: add features that capture why
    long-tenured people leave (e.g. role stagnation, retirement eligibility) once that data exists.
-3. **The gap is shown on the dashboard** (Phase 4), next to the list, and re-audited whenever the model is retrained.
+3. **The gap is shown in the app**, next to the list, and re-audited whenever the model is retrained.
 
 These results come from a fictional dataset, but the failure mode (a model that equates "new" with "at risk"
 and misses long-tenured leavers) is common in real attrition models.
 
-## Phase 4: the product (`streamlit run app/streamlit_app.py`)
+## The product (`streamlit run app/streamlit_app.py`)
 
 The model's output goes back into the warehouse: `python -m retainiq.publish` loads the out-of-fold risk scores
 into `fact_risk_score` (`sql/04_risk.sql`) and builds two views on top of it:
@@ -248,7 +308,8 @@ Design decisions:
   flagged, valued at their own salaries. Salaries are never multiplied by uncalibrated scores.
 - **The unknown input gets the spotlight.** No data here can measure how many reached leavers a conversation retains.
   So the page leads with the **break-even rate**, the bar a pilot must clear, rather than a savings figure.
-- **Stock option level is not a what-if lever.** It is a near-perfect proxy for marital status (Phase 3).
+- **Two scores, on purpose.** The list shows out-of-fold scores (each person scored by a model that never saw them). The What-If page uses the model refitted on everyone, so its 'now' percentile can differ by a few points.
+- **Stock option level is not a what-if lever.** It is a near-perfect proxy for marital status (see the fairness audit).
 - **The fairness warning is always on screen**, and it is recomputed for the chosen capacity.
 
 ### What the app shows (defaults: top 20%, 50% replacement cost, $500 per conversation)
@@ -259,7 +320,7 @@ Design decisions:
 - That outreach costs $147.5k and **pays for itself if 4.3% of reached leavers stay**. At an assumed 20%, it nets about
   $537k. Since 4.3% is a low bar, a pilot is clearly worth running. The 20% is a guess; the bar is not.
 - **The age gap is worse under capacity limits.** The top-20% list reaches 35% of leavers aged 50+ vs. 71% of
-  under-30s (at the Phase 3 F2 threshold: 52% vs. 91%). The tighter the list, the more it is made of young, short-tenure staff.
+  under-30s (at the F2 threshold: 52% vs. 91%). The tighter the list, the more it is made of young, short-tenure staff.
 
 ### Tableau executive dashboard (deferred)
 
@@ -274,21 +335,9 @@ employees, early-tenure attrition), attrition by role and tenure, high risk by d
 Tableau Public cannot connect to PostgreSQL, so it reads CSV extracts exported from the warehouse views.
 See [`dashboards/tableau/README.md`](dashboards/tableau/README.md) for the extracts and build spec.
 
-## Phase 5: services, containers and deployment
+## Services, containers and deployment
 
-```
-                 ┌──────────────────────┐
- HR user ──────► │ Streamlit app :8501  │──┐
-                 └──────────────────────┘  │      ┌────────────────────┐
-                 ┌──────────────────────┐  ├────► │ PostgreSQL 17      │
- client ───────► │ FastAPI  :8000       │──┘      │ star schema, views,│
-                 │ /predict /employees  │         │ fact_risk_score    │
-                 └──────────▲───────────┘         └────────────────────┘
-                            │ POST /predict
-                 ┌──────────┴───────────┐
- client ───────► │ Java actions  :8081  │  Spring Boot: risk + reasons -> HR action plan
-                 └──────────────────────┘
-```
+See [Architecture](#architecture) for how the services fit together.
 
 ### Prediction API (FastAPI, `src/retainiq/api.py`)
 
@@ -318,7 +367,7 @@ Rules worth noting:
   status and age, so acting on them would treat people differently by a sensitive attribute.
 - Reasons HR cannot change for one person (education field, department) are listed as skipped rather than padded
   with generic advice.
-- Pay reasons point to a peer benchmark first, because Phase 2 found peer pay gaps were not significant.
+- Pay reasons point to a peer benchmark first, because the driver analysis found peer pay gaps were not significant.
 - Every plan carries the fairness note.
 
 ### Run the whole stack
@@ -343,8 +392,9 @@ Free-plan limits:
 
 | Suite | Tests | Covers |
 |---|---|---|
-| pytest | 137 | Data checks, SQL views, statistics, models, fairness, app logic, every Streamlit page, the API |
+| pytest | 142 | Data checks, SQL views, statistics, models, fairness, app logic, every Streamlit page, the API |
 | JUnit | 13 | Playbook rules (incl. proxy handling), HTTP client errors, controller status codes |
+| node:test | 7 | Site calculator matches the Python cost model, break-even, formatting |
 
 GitHub Actions runs three jobs:
 1. pytest against a PostgreSQL service container.
