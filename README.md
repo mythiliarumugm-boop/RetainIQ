@@ -3,7 +3,7 @@
 Employee attrition analytics on the IBM HR Analytics dataset (1,470 employees, 35 attributes):
 a PostgreSQL star schema, statistical driver testing, explainable risk models and an HR-facing app.
 
-> **Status:** Phases 1–4 of 6 complete (data foundation, statistical driver analysis, risk model and fairness audit, HR app and dashboard).
+> **Status:** Phases 1–4 of 6 complete (data foundation, statistical driver analysis, risk model and fairness audit, HR app). The Tableau dashboard is deferred.
 
 ## Data
 
@@ -261,9 +261,15 @@ Design decisions:
 - **The age gap is worse under capacity limits.** The top-20% list reaches 35% of leavers aged 50+ vs. 71% of
   under-30s (at the Phase 3 F2 threshold: 52% vs. 91%). The tighter the list, the more it is made of young, short-tenure staff.
 
-### Tableau executive dashboard
+### Tableau executive dashboard (deferred)
 
-A one-screen view for HR leadership: 5 KPI tiles (headcount, attrition rate, replacement cost, high-risk
+**Target not met yet.** The data side is done, but the dashboard has not been published:
+- CSV extracts are exported from the warehouse views.
+- `dashboards/tableau/build_workbook.py` generates the workbook and its `.hyper` extracts, and the workbook opens
+  in Tableau Public without errors.
+- Reviewing the rendered dashboard and publishing it are deferred.
+
+Planned: a one-screen view for HR leadership: 5 KPI tiles (headcount, attrition rate, replacement cost, high-risk
 employees, early-tenure attrition), attrition by role and tenure, high risk by department, and the outreach list.
 Tableau Public cannot connect to PostgreSQL, so it reads CSV extracts exported from the warehouse views.
 See [`dashboards/tableau/README.md`](dashboards/tableau/README.md) for the extracts and build spec.

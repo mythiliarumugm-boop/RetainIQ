@@ -1,5 +1,9 @@
 # Tableau executive dashboard
 
+> **Status: deferred.** The extracts and the workbook generator (`build_workbook.py`) are done, and the
+> generated workbook opens in Tableau Public 2025.1 without errors. Reviewing the rendered dashboard and
+> publishing it to Tableau Public are still to do.
+
 Tableau Public cannot connect to PostgreSQL, so the dashboard reads the CSV extracts in this folder.
 They are exported **from the warehouse views** by `python -m retainiq.publish`, so Tableau shows the same
 numbers as the SQL and the Streamlit app. Rerun that command after retraining, then refresh the extracts in Tableau.
