@@ -28,5 +28,7 @@ RUN useradd --create-home retainiq && chown -R retainiq /srv/retainiq
 USER retainiq
 
 EXPOSE 8000 8501
-# Default: the API. ${PORT} is set by Render; 8000 locally.
-CMD ["sh", "-c", "python -m retainiq.bootstrap && uvicorn retainiq.api:app --host 0.0.0.0 --port ${PORT:-8000}"]
+# RETAINIQ_SERVICE picks the program: "app" runs Streamlit, anything else runs the API.
+# Render sets ${PORT}; locally the API uses 8000 and the app 8501. Choosing by environment
+# variable instead of a command override avoids hosts that split commands on spaces.
+CMD ["sh", "-c", "python -m retainiq.bootstrap && if [ \"$RETAINIQ_SERVICE\" = app ]; then exec streamlit run app/streamlit_app.py --server.port ${PORT:-8501} --server.address 0.0.0.0; else exec uvicorn retainiq.api:app --host 0.0.0.0 --port ${PORT:-8000}; fi"]
