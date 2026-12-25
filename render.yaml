@@ -44,6 +44,6 @@ services:
     healthCheckPath: /actuator/health
     envVars:
       # Free services cannot receive private-network traffic, so the Java service
-      # calls the API's public URL. Change it if Render gives the API another name.
+      # calls the API's public URL. Render added a suffix because the plain name was taken.
       - key: RETAINIQ_API_URL
-        value: https://retainiq-api.onrender.com
+        value: https://retainiq-api-yzv5.onrender.com
