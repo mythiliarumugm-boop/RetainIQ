@@ -11,9 +11,12 @@ RetainIQ is an end-to-end people-analytics project on IBM's HR Analytics dataset
 - an explainable risk model with a fairness audit
 - an HR app, a prediction API, a Java service that turns risk into actions, and a project site
 
+**[Live app](https://retainiq-app.onrender.com)** ·
+**[Live API docs](https://retainiq-api-yzv5.onrender.com/docs)** ·
 **[Project site](https://mythiliarumugm-boop.github.io/RetainIQ/)** ·
-**[Executive summary](docs/executive_summary.md)** ·
-**[API docs (local)](http://localhost:8000/docs)**
+**[Executive summary](docs/executive_summary.md)**
+
+> The live demo runs on Render's free plan: if nobody has visited for about 15 minutes, the first page load takes up to a minute while it wakes up.
 
 ## Results at a glance
 
@@ -384,6 +387,14 @@ deploy time, so a deploy is fast and always serves the model that was audited.
 ### Deployment (Render)
 
 `render.yaml` is a Render Blueprint: a free PostgreSQL database plus three Docker web services (API, app, actions).
+
+| Service | Live URL |
+|---|---|
+| Streamlit app | https://retainiq-app.onrender.com |
+| Prediction API | https://retainiq-api-yzv5.onrender.com ([docs](https://retainiq-api-yzv5.onrender.com/docs)) |
+| Retention actions (Java) | https://retainiq-actions.onrender.com (`POST /actions`) |
+
+`scripts/smoke_test.sh` passes against these URLs (`API=... APP=... ACTIONS=... scripts/smoke_test.sh`).
 Free-plan limits:
 - Services sleep after about 15 idle minutes, so the first request after that takes about a minute.
 - The free database expires after 30 days.
